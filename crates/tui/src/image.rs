@@ -15,7 +15,7 @@ use ratatui::text::Text;
 use resvg::{tiny_skia, usvg};
 use rhythm_core::eval::EvalResult;
 use rhythm_core::model::Score;
-use rhythm_core::render::svg::{best_measures_per_system, render_svg, svg_size, SvgOptions, SP};
+use rhythm_core::render::svg::{best_measures_per_system, fit_layout, render_svg, SvgOptions};
 
 use crate::sixel;
 
@@ -171,17 +171,7 @@ impl ImageCache {
                 let (cw, ch) = (self.cell_px.0 as f64, self.cell_px.1 as f64);
                 let (aw, ah) = (cols as f64 * cw, rows as f64 * ch);
                 let user = std::env::var("TAP_RHYTHM_IMAGE_SCALE").ok().and_then(|v| v.parse::<f64>().ok());
-                let max_scale = ch * MAX_SP_PER_CELL * user.unwrap_or(1.0) / SP;
-                // 上限の大きさで収まる中では、1段に多くの小節を並べる
-                let mut best = (1, 0.0f64);
-                for per in 1..=score.measures.len().max(1) {
-                    let (w, h) = svg_size(score, per);
-                    let sc = (aw / w).min(ah / h).min(max_scale);
-                    if sc >= best.1 * 0.99 {
-                        best = (per, sc);
-                    }
-                }
-                let (per, sc) = best;
+                let (per, sc) = fit_layout(score, aw, ah, ch * MAX_SP_PER_CELL * user.unwrap_or(1.0));
                 let (svg, w, h) =
                     render_svg(score, &SvgOptions { measures_per_system: per, feedback: fb, background: true });
                 let px_w = (w * sc).ceil().min(aw) as u32;

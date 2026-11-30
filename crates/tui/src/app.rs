@@ -58,6 +58,7 @@ pub struct Outcome {
     pub result: Option<EvalResult>,
     pub judgement: Option<Judgement>,
     pub promoted: Option<u32>,
+    pub next_target_bpm: Option<f64>,
 }
 
 pub enum Screen {
@@ -87,6 +88,8 @@ impl App {
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|s| serde_json::from_str::<Progress>(&s).ok())
             .unwrap_or_default();
+        let mut progress = progress;
+        progress.migrate();
         let levels = levels();
         let cursor = (progress.current_level.max(1) as usize - 1).min(levels.len() - 1);
         let seed_counter = std::time::SystemTime::now()
@@ -189,17 +192,17 @@ impl App {
             return;
         };
         let result = evaluate(&ex.onsets_q, &ex.taps);
-        let (judgement, promoted) = match &result {
+        let (judgement, promoted, next_target_bpm) = match &result {
             Some(r) => {
                 let j = self.progress.judge(&ex.level, r);
                 let max = self.levels.last().map_or(1, |l| l.id);
-                let promoted = self.progress.record(&ex.level, r, &j, max);
-                (Some(j), promoted)
+                let o = self.progress.record(&ex.level, r, &j, max);
+                (Some(j), o.promoted, o.next_target_bpm)
             }
-            None => (None, None),
+            None => (None, None, self.progress.target_bpm(&ex.level)),
         };
         self.save();
-        self.screen = Screen::Result(ex, Outcome { result, judgement, promoted });
+        self.screen = Screen::Result(ex, Outcome { result, judgement, promoted, next_target_bpm });
     }
 
     pub fn retry(&mut self) {
@@ -242,7 +245,7 @@ impl App {
                 self.progress.current_level = id;
                 self.start(id);
             } else {
-                self.message = Some(format!("Lv{id} はまだロックされています（前のレベルで直近5回中4回合格）"));
+                self.message = Some(format!("Lv{id} はまだロックされています（前のレベルで直近5回中4回合格＋目標テンポを1回達成）"));
             }
         }
     }

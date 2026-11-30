@@ -45,6 +45,14 @@ fn score_text(score: &Score, view: ViewMode, width: u16, fb: Option<&EvalResult>
     )
 }
 
+/// 目標テンポの表示（まだ合格がなければ目標なし）
+pub fn target_label(score: &Score, target: Option<f64>) -> String {
+    match target {
+        Some(t) => tempo_label(score, t),
+        None => "なし（まず正確に）".into(),
+    }
+}
+
 /// 複合拍子なら付点四分基準でテンポを表示
 pub fn tempo_label(score: &Score, bpm_q: f64) -> String {
     let compound = score.measures.first().is_some_and(|m| m.ts.is_compound());
@@ -57,7 +65,7 @@ fn header(f: &mut Frame, area: Rect, app: &App, ex: &Exercise) {
     let recent: String = st.recent.iter().map(|&p| if p { '●' } else { '○' }).collect();
     let line = Line::from(vec![
         Span::styled(format!(" Lv{} {} ", ex.level.id, ex.level.name), Style::default().bold().fg(Color::Cyan)),
-        Span::raw(format!(" 目標 {}  許容ズレ {:.0}%  ", tempo_label(&ex.score, target), ex.level.max_err_pct)),
+        Span::raw(format!(" 目標 {}  許容ズレ {:.0}%  ", target_label(&ex.score, target), ex.level.max_err_pct)),
         Span::styled(format!("直近 {recent:<5}"), Style::default().fg(Color::DarkGray)),
         Span::styled(
             match app.view {
@@ -120,7 +128,7 @@ fn draw_result(f: &mut Frame, app: &App, ex: &Exercise, out: &Outcome, images: &
     let [top, body, stats, help] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(10),
-        Constraint::Length(9),
+        Constraint::Length(10),
         Constraint::Length(1),
     ])
     .areas(f.area());
@@ -143,10 +151,32 @@ fn draw_result(f: &mut Frame, app: &App, ex: &Exercise, out: &Outcome, images: &
                 l.push(Span::styled(format!("  Lv{p} に昇格！"), Style::default().fg(Color::Yellow).bold()));
             }
             lines.push(Line::from(l));
-            lines.push(Line::from(format!(
-                " テンポ      {}  (目標 {})",
-                tempo_label(&ex.score, r.bpm()),
-                tempo_label(&ex.score, j.target_bpm)
+            let mut tempo = vec![Span::raw(format!(" テンポ      {}  ", tempo_label(&ex.score, r.bpm())))];
+            let next = out.next_target_bpm.map(|t| tempo_label(&ex.score, t)).unwrap_or_default();
+            match (j.passed, j.tempo_met, j.target_bpm) {
+                (true, true, _) => {
+                    tempo.push(Span::styled("目標達成！", Style::default().fg(Color::Green).bold()));
+                    tempo.push(Span::raw(format!(" 次の目標 {next}")));
+                }
+                (true, false, None) => tempo.push(Span::raw(format!("このテンポを基準に、次の目標は {next}"))),
+                (_, _, Some(t)) => tempo.push(Span::styled(
+                    format!("目標 {}（合否には影響しません）", tempo_label(&ex.score, t)),
+                    Style::default().fg(Color::DarkGray),
+                )),
+                _ => {}
+            }
+            lines.push(Line::from(tempo));
+            let ps = app.progress.promotion_status(&ex.level);
+            lines.push(Line::from(Span::styled(
+                format!(
+                    " 昇格条件    正確に合格 {}/{}（直近{}回中）{}  目標テンポ達成 {}",
+                    ps.passes,
+                    ps.needed,
+                    ps.window,
+                    if ps.passes >= ps.needed { "✓" } else { "" },
+                    if ps.tempo_met { "✓" } else { "まだ" }
+                ),
+                Style::default().fg(Color::DarkGray),
             )));
             let ms = r.mean_abs_err_pct / 100.0 * r.ms_per_quarter;
             lines.push(Line::from(vec![
@@ -217,11 +247,11 @@ fn draw_menu(f: &mut Frame, app: &App, cursor: usize) {
         let recent: String = st.recent.iter().map(|&p| if p { '●' } else { '○' }).collect();
         let info = if st.attempts > 0 {
             format!(
-                "合格 {:>3}/{:<3} 直近 {:<5}  目標♩={:.0}  最高♩={:.0}",
+                "合格 {:>3}/{:<3} 直近 {:<5}  目標{}  最高♩={:.0}",
                 st.passes,
                 st.attempts,
                 recent,
-                app.progress.target_bpm(l),
+                app.progress.target_bpm(l).map_or("なし".to_string(), |t| format!("♩={t:.0}")),
                 st.best_bpm
             )
         } else {

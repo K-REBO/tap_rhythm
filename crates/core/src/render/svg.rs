@@ -189,6 +189,23 @@ pub fn svg_size(score: &Score, per: usize) -> (f64, f64) {
     (g.width * SP, g.height() * SP)
 }
 
+/// 表示領域（px）に収める配置を決める。戻り値は (1段あたりの小節数, 拡大率 px/SVG単位)。
+///
+/// 譜線間隔が `max_sp_px` を超えて大きくならないようにし、その大きさで収まる中では
+/// 1段に多くの小節を並べる。
+pub fn fit_layout(score: &Score, max_w_px: f64, max_h_px: f64, max_sp_px: f64) -> (usize, f64) {
+    let max_scale = max_sp_px / SP;
+    let mut best = (1, 0.0f64);
+    for per in 1..=score.measures.len().max(1) {
+        let (w, h) = svg_size(score, per);
+        let sc = (max_w_px / w).min(max_h_px / h).min(max_scale);
+        if sc >= best.1 * 0.99 {
+            best = (per, sc);
+        }
+    }
+    best
+}
+
 /// 表示領域の縦横比（幅/高さ）に最もよく収まる1段あたりの小節数
 pub fn best_measures_per_system(score: &Score, aspect: f64) -> usize {
     let n = score.measures.len().max(1);
@@ -621,6 +638,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn fit_layout_caps_size_and_packs_measures() {
+        let sc = Score::parse("4/4: 4 4 4 4 | 4 4 4 4").unwrap();
+        // 十分広い領域: 上限の大きさで1段に2小節
+        let (per, scale) = fit_layout(&sc, 5000.0, 5000.0, 12.0);
+        assert_eq!(per, 2);
+        assert!((scale - 1.2).abs() < 1e-9);
+        // 狭くて高い領域: 2段に分ける
+        let (per, _) = fit_layout(&sc, 300.0, 2000.0, 100.0);
+        assert_eq!(per, 1);
     }
 
     #[test]

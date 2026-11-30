@@ -24,8 +24,6 @@ pub struct Level {
     /// セル境界でタイを入れる確率
     pub tie_prob: f64,
     pub measures: usize,
-    /// 合格に必要な最低テンポ（四分音符基準 BPM）
-    pub min_bpm: f64,
     /// 合格に必要な平均ズレの上限（四分音符に対する %）
     pub max_err_pct: f64,
 }
@@ -99,7 +97,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1]),
             tie_prob: 0.0,
             measures: 2,
-            min_bpm: 60.0,
             max_err_pct: 12.0,
         },
         Level {
@@ -111,7 +108,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2]),
             tie_prob: 0.0,
             measures: 2,
-            min_bpm: 66.0,
             max_err_pct: 12.0,
         },
         Level {
@@ -123,7 +119,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3]),
             tie_prob: 0.12,
             measures: 2,
-            min_bpm: 70.0,
             max_err_pct: 11.0,
         },
         Level {
@@ -135,7 +130,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4]),
             tie_prob: 0.1,
             measures: 2,
-            min_bpm: 60.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -147,7 +141,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4, L5]),
             tie_prob: 0.2,
             measures: 2,
-            min_bpm: 66.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -159,7 +152,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4, L5]),
             tie_prob: 0.2,
             measures: 3,
-            min_bpm: 72.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -171,7 +163,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[COMPOUND]),
             tie_prob: 0.15,
             measures: 2,
-            min_bpm: 75.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -183,7 +174,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4, L5, TRIPLETS]),
             tie_prob: 0.15,
             measures: 2,
-            min_bpm: 66.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -203,7 +193,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4, L5, COMPOUND]),
             tie_prob: 0.12,
             measures: 3,
-            min_bpm: 80.0,
             max_err_pct: 10.0,
         },
         Level {
@@ -215,7 +204,6 @@ pub fn levels() -> Vec<Level> {
             cells: cells(&[L1, L2, L3, L4, L5, COMPOUND, TRIPLETS, ADVANCED]),
             tie_prob: 0.15,
             measures: 3,
-            min_bpm: 60.0,
             max_err_pct: 8.0,
         },
     ]
