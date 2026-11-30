@@ -15,6 +15,7 @@
 
   const compound = (l: LevelInfo) => l.meters.every((m) => ['6/8', '9/8', '12/8'].includes(m));
   const currentLevel = $derived(levels.find((l) => l.id === current) ?? levels[0]);
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Enter') {
@@ -28,39 +29,48 @@
 
 <main>
   <header>
+    <p class="kicker">リズム読譜の練習帳</p>
     <h1>tap rhythm</h1>
-    <p>楽譜のリズムを読んで、叩いて答える練習。音は出ません — あなた自身のテンポを基準に、リズムの正確さと読む速さを測ります。</p>
-    <button class="btn primary big" onclick={() => onstart(currentLevel.id)}>
-      Lv{currentLevel.id} {currentLevel.name} から続ける <kbd>Enter</kbd>
+    <p class="lead">
+      楽譜を読んで、叩いて答える。音は鳴りません。<br />
+      あなた自身のテンポを基準に、リズムの正確さと読む速さを測ります。
+    </p>
+    <button class="btn primary resume" onclick={() => onstart(currentLevel.id)}>
+      <span class="num">{pad(currentLevel.id)}</span>
+      {currentLevel.name} から続ける
+      <kbd>Enter</kbd>
     </button>
   </header>
 
-  <ol class="levels">
+  <h2>目次</h2>
+  <ol class="toc">
     {#each levels as l (l.id)}
-      <li>
-        <button class="card" class:current={l.id === current} disabled={!l.unlocked} onclick={() => onstart(l.id)}>
-          <div class="top">
-            <span class="lv">Lv{l.id}</span>
+      <li class:locked={!l.unlocked} class:current={l.id === current}>
+        <button disabled={!l.unlocked} onclick={() => onstart(l.id)}>
+          <span class="no num">{pad(l.id)}</span>
+          <span class="body">
             <span class="name">{l.name}</span>
-            {#if !l.unlocked}<span class="lock" aria-label="ロック中">🔒</span>{/if}
-          </div>
-          <p class="desc">{l.description}</p>
-          <div class="chips">
-            {#each l.meters as m}<span>{m}</span>{/each}
-          </div>
-          {#if l.stats.attempts > 0}
-            <div class="stats">
-              <span class="dots">
+            <span class="desc">{l.description}</span>
+            <span class="meters num">{l.meters.join('  ')}</span>
+          </span>
+          <span class="side">
+            {#if !l.unlocked}
+              <span class="state">未開放</span>
+            {:else if l.stats.attempts > 0}
+              <span class="tally num" title="直近5回（●合格 ×不合格）">
                 {#each Array(5) as _, i}
                   {@const r = l.stats.recent[i]}
-                  <i class:pass={r === true} class:fail={r === false}></i>
+                  <i class:pass={r === true} class:fail={r === false}>{r === true ? '●' : r === false ? '×' : '·'}</i>
                 {/each}
               </span>
-              <span>合格 {l.stats.passes}/{l.stats.attempts}</span>
-              <span>目標 {targetLabel(l.target_bpm, compound(l))}</span>
-              {#if l.stats.best_bpm > 0}<span>最高 {tempoLabel(l.stats.best_bpm, compound(l))}</span>{/if}
-            </div>
-          {/if}
+              <span class="state">目標 {targetLabel(l.target_bpm, compound(l))}</span>
+              {#if l.stats.best_bpm > 0}
+                <span class="state">最高 {tempoLabel(l.stats.best_bpm, compound(l))}</span>
+              {/if}
+            {:else}
+              <span class="state">未着手</span>
+            {/if}
+          </span>
         </button>
       </li>
     {/each}
@@ -68,172 +78,204 @@
 
   <footer>
     <p>
-      合否は正確さだけで決まります（ゆっくりでOK）。最初に合格したテンポの +5% が目標テンポになり、達成するたびに少しずつ上がります。<br />
-      直近5回中4回合格し、そのうち1回でも目標テンポを達成すると次のレベルが解放されます。
+      合否は正確さだけで決まります。ゆっくりで構いません。<br />
+      最初に合格したテンポの +5% が目標テンポになり、達成するたびに少しずつ上がります。<br />
+      直近5回中4回合格し、そのうち1回でも目標テンポに届けば次の課へ進めます。
     </p>
-    <button class="link" onclick={onreset}>成績をリセット</button>
+    <button class="link" onclick={onreset}>成績を消去</button>
   </footer>
 </main>
 
 <style>
   main {
-    max-width: 1100px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 32px 16px 48px;
+    padding: 48px 20px 64px;
   }
 
-  header {
-    margin-bottom: 28px;
+  .kicker {
+    margin: 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    color: var(--shu);
   }
 
   h1 {
-    margin: 0 0 4px;
-    font-size: 2rem;
-    letter-spacing: -0.02em;
+    margin: 4px 0 12px;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(2.4rem, 8vw, 3.4rem);
+    letter-spacing: 0.02em;
+    line-height: 1.1;
   }
 
-  header p {
-    margin: 0 0 16px;
-    color: var(--muted);
-    max-width: 60ch;
+  .lead {
+    margin: 0 0 24px;
+    color: var(--ink-2);
   }
 
-  .big {
-    padding: 0.8em 1.4em;
-    font-size: 1.05rem;
+  .resume {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.6em;
+    padding: 0.8em 1.3em;
+    font-size: 1rem;
   }
 
-  .big kbd {
-    margin-left: 0.4em;
+  h2 {
+    margin: 48px 0 0;
+    padding-bottom: 6px;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 1rem;
+    letter-spacing: 0.4em;
+    border-bottom: 2px solid var(--rule-strong);
   }
 
-  .levels {
+  .toc {
     list-style: none;
-    padding: 0;
     margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 12px;
+    padding: 0;
   }
 
-  .card {
+  .toc li {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .toc button {
     width: 100%;
-    height: 100%;
+    display: grid;
+    grid-template-columns: 3.2em 1fr auto;
+    gap: 12px;
+    align-items: start;
+    padding: 14px 4px;
+    background: none;
+    border: none;
     text-align: left;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px 16px;
     cursor: pointer;
+  }
+
+  .toc button:hover:not(:disabled) .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .toc button:disabled {
+    cursor: default;
+  }
+
+  .no {
+    font-size: 1.6rem;
+    line-height: 1.1;
+    color: var(--muted);
+  }
+
+  .current .no {
+    color: var(--shu);
+  }
+
+  .body {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    transition: border-color 0.15s, transform 0.15s;
-  }
-
-  .card:hover:not(:disabled) {
-    border-color: var(--accent);
-    transform: translateY(-1px);
-  }
-
-  .card.current {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-
-  .card:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  .top {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-
-  .lv {
-    color: var(--accent);
-    font-weight: 700;
+    gap: 2px;
+    min-width: 0;
   }
 
   .name {
-    font-weight: 600;
-  }
-
-  .lock {
-    margin-left: auto;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.15rem;
   }
 
   .desc {
-    margin: 0;
-    color: var(--muted);
+    color: var(--ink-2);
     font-size: 0.88rem;
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+  .meters {
+    font-size: 0.78rem;
+    color: var(--muted);
+    white-space: pre;
   }
 
-  .chips span {
-    font-size: 0.75rem;
-    background: var(--surface-2);
-    border-radius: 6px;
-    padding: 0 6px;
-  }
-
-  .stats {
+  .side {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
     font-size: 0.8rem;
     color: var(--muted);
+    white-space: nowrap;
   }
 
-  .dots {
+  .tally {
     display: inline-flex;
     gap: 3px;
+    font-size: 0.85rem;
   }
 
-  .dots i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1.5px solid var(--line);
+  .tally i {
+    font-style: normal;
+    width: 1ch;
+    text-align: center;
   }
 
-  .dots i.pass {
-    background: var(--good);
-    border-color: var(--good);
+  .tally i.pass {
+    color: var(--ink);
   }
 
-  .dots i.fail {
-    border-color: var(--bad);
+  .tally i.fail {
+    color: var(--shu);
+  }
+
+  .locked .no,
+  .locked .name,
+  .locked .desc,
+  .locked .meters {
+    color: var(--muted);
+    opacity: 0.6;
   }
 
   footer {
-    margin-top: 28px;
+    margin-top: 32px;
+    font-size: 0.82rem;
     color: var(--muted);
-    font-size: 0.85rem;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
   }
 
   footer p {
-    margin: 0;
+    margin: 0 0 12px;
   }
 
   .link {
     background: none;
     border: none;
+    padding: 0;
     color: var(--muted);
     text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
-    padding: 0;
+  }
+
+  @media (max-width: 560px) {
+    main {
+      padding-top: 32px;
+    }
+
+    .toc button {
+      grid-template-columns: 2.4em 1fr;
+    }
+
+    .no {
+      font-size: 1.25rem;
+    }
+
+    .side {
+      grid-column: 2;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+    }
   }
 </style>

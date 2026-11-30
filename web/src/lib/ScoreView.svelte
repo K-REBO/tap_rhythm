@@ -44,8 +44,6 @@
 
   .paper {
     background: var(--paper);
-    border-radius: 14px;
-    box-shadow: var(--shadow);
     padding: 20px;
     max-width: 100%;
   }

@@ -4,38 +4,41 @@
   font-display: block;
 }
 
+/*
+ * 印刷された教則本のような紙とインク。アクセントは朱（赤ペン・判子）だけ。
+ * 影・角丸・グラデーションは使わず、区切りは罫線で。
+ */
 :root {
-  --bg: #f3f1ec;
-  --surface: #ffffff;
-  --surface-2: #ebe8e1;
-  --text: #1d1d1f;
-  --muted: #6b6b70;
-  --line: #d9d5cc;
-  --accent: #0f7c73;
-  --accent-ink: #ffffff;
-  --good: #1a9a3a;
-  --warn: #c77700;
-  --bad: #d42020;
-  --paper: #fffdf8;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.06);
+  --page: #f1ece1;
+  --paper: #faf7f0;
+  --ink: #1b1a17;
+  --ink-2: #4a463e;
+  --muted: #7d776b;
+  --rule: #d2c9b6;
+  --rule-strong: #1b1a17;
+  --shu: #c4391d;
+  --good: #3f7a4a;
+  --warn: #b07a1a;
+  --bad: #c4391d;
+  --serif: 'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --sans: 'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15171c;
-    --surface: #1e2128;
-    --surface-2: #272b33;
-    --text: #ececf0;
-    --muted: #9a9ca5;
-    --line: #343843;
-    --accent: #3cc2b4;
-    --accent-ink: #0c1412;
-    --good: #43c463;
-    --warn: #f0a530;
-    --bad: #ff5a5a;
-    --paper: #fbf9f3;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.3);
+    /* 夜の譜面台: 机は暗く、楽譜の紙はそのまま */
+    --page: #1c1b18;
+    --ink: #ebe5d6;
+    --ink-2: #c9c2b1;
+    --muted: #958e7f;
+    --rule: #3b3830;
+    --rule-strong: #ebe5d6;
+    --shu: #e0583a;
+    --good: #7fb487;
+    --warn: #d9a441;
+    --bad: #e0583a;
     color-scheme: dark;
   }
 }
@@ -51,11 +54,13 @@ body {
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
-  line-height: 1.5;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'palt';
 }
 
 #app {
@@ -67,49 +72,61 @@ button {
   color: inherit;
 }
 
-kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8em;
-  padding: 0.05em 0.4em;
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--surface);
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
+kbd {
+  font-family: var(--mono);
+  font-size: 0.75em;
+  padding: 0 0.35em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
+/* ボタン: 罫線の矩形。主ボタンはインクで塗る */
 .btn {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 0.55em 1.1em;
-  border-radius: 10px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+  padding: 0.6em 1.2em;
+  border-radius: 2px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  letter-spacing: 0.04em;
 }
 
 .btn:hover {
-  border-color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
+  background: var(--ink);
+  color: var(--page);
 }
 
 .btn.primary:hover {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--ink) 88%, var(--page));
 }
 
-.btn:focus-visible {
-  outline: 2px solid var(--accent);
+.btn:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--shu);
   outline-offset: 2px;
 }
 
-.btn.primary kbd {
-  background: transparent;
-  border-color: currentColor;
-  color: inherit;
+/* 判子 */
+.seal {
+  display: inline-block;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--shu);
+  border: 2.5px solid var(--shu);
+  padding: 0.05em 0.45em;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  transform: rotate(-4deg);
 }
 
 /* タッチ端末ではキーボードの案内を出さない */

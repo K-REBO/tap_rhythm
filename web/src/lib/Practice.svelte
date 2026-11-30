@@ -187,37 +187,39 @@
   });
 </script>
 
+
 <svelte:window {onkeydown} />
 
 <div class="practice">
   <header>
-    <button class="back" onclick={onmenu}>← メニュー</button>
+    <button class="back" onclick={onmenu}>← 目次</button>
     <div class="title">
-      <span class="lv">Lv{level.id}</span>
+      <span class="no num">{String(level.id).padStart(2, '0')}</span>
       <span class="name">{level.name}</span>
     </div>
-    <div class="meta">
-      <span>目標 <b>{targetLabel(level.target_bpm, ex.compound)}</b></span>
-      <span>許容ズレ <b>{level.max_err_pct}%</b></span>
-      <span class="dots" title="直近5回">
-        {#each Array(5) as _, i}
-          {@const r = level.stats.recent[i]}
-          <i class:pass={r === true} class:fail={r === false}></i>
-        {/each}
-      </span>
-    </div>
+    <dl class="meta">
+      <div><dt>目標</dt><dd>{targetLabel(level.target_bpm, ex.compound)}</dd></div>
+      <div><dt>許容</dt><dd class="num">±{level.max_err_pct}%</dd></div>
+      <div>
+        <dt>直近</dt>
+        <dd class="tally num" title="直近5回（●合格 ×不合格）">
+          {#each Array(5) as _, i}
+            {@const r = level.stats.recent[i]}
+            <i class:pass={r === true} class:fail={r === false}>{r === true ? '●' : r === false ? '×' : '·'}</i>
+          {/each}
+        </dd>
+      </div>
+    </dl>
   </header>
 
   <div
     role="group"
     aria-label="左に払うとやり直し、結果画面では右に払うと次の問題"
     class="stage"
-    class:card={phase === 'result'}
+    class:result={phase === 'result'}
     class:armed={true}
     class:flying={swipe.flying}
-    style:transform={swipe.dx !== 0
-      ? `translateX(${swipe.dx}px) rotate(${swipe.dx / 30}deg)`
-      : undefined}
+    style:transform={swipe.dx !== 0 ? `translateX(${swipe.dx}px) rotate(${swipe.dx / 30}deg)` : undefined}
     onpointerdown={swipeDown}
     onpointermove={swipeMove}
     onpointerup={swipeUp}
@@ -229,92 +231,101 @@
       {/key}
     </section>
 
-
     {#if phase === 'play'}
       <section class="play">
-        <p class="hint" class:started={taps.length > 0}>
+        <p class="status">
           {#if taps.length === 0}
-            譜面を読んで、準備ができたら<b>自分のテンポ</b>で叩き始めてください
+            譜面を読み、準備ができたら<em>自分のテンポ</em>で叩き始める
           {:else}
-            打鍵 <b>{taps.length}</b> / {onsetCount}
+            <span class="num">{taps.length} / {onsetCount}</span>
           {/if}
         </p>
-        <p class="swipe-hint">カードを <b>← 左に払うとやり直し</b></p>
+        <p class="swipe-hint">左に払うとやり直し</p>
         {#key flash}
           <button class="pad" class:hit={flash > 0} onpointerdown={padDown} aria-label="タップ">
-            TAP
+            <span>TAP</span>
           </button>
         {/key}
         <p class="keys">
-          <kbd>Space</kbd> <kbd>F</kbd> <kbd>J</kbd> 叩く ・ <kbd>Enter</kbd> 終了 ・ <kbd>Backspace</kbd> やり直し ・
-          <kbd>Esc</kbd> メニュー
+          <kbd>Space</kbd> <kbd>F</kbd> <kbd>J</kbd> 叩く　<kbd>Enter</kbd> 終了　<kbd>Backspace</kbd> やり直し　<kbd>Esc</kbd> 目次
         </p>
       </section>
     {:else if summary}
-      <section class="result">
-        <p class="swipe-hint">カードを <b>→ 右に払うと次の問題</b>、<b>← 左に払うともう一度</b></p>
+      <section class="sheet">
+        <p class="swipe-hint">右に払うと次の問題 ／ 左に払うともう一度</p>
         <div class="verdict">
           {#if summary.evaluated}
-            <span class="badge" class:ok={summary.passed}>{summary.passed ? '合格' : '不合格'}</span>
+            <span class="seal" class:retry={!summary.passed}>{summary.passed ? '合格' : '再挑戦'}</span>
           {/if}
-          {#if summary.reasons.length}
-            <span class="reasons">{summary.reasons.join(' / ')}</span>
-          {/if}
-          {#if summary.promoted}
-            <span class="promoted">Lv{summary.promoted} に昇格！</span>
-          {/if}
+          <div class="notes">
+            {#if summary.promoted}
+              <p class="promoted">第{summary.promoted}課へ進めます</p>
+            {/if}
+            {#each summary.reasons as r}
+              <p class="reason">{r}</p>
+            {/each}
+            {#if summary.evaluated && summary.passed && !summary.promoted}
+              <p class="ok">抜け・余分なし、ズレも許容内</p>
+            {/if}
+          </div>
         </div>
 
         {#if summary.evaluated}
-          <dl class="stats">
-            <div>
-              <dt>テンポ</dt>
-              <dd>
-                {tempoLabel(summary.bpm, ex.compound)}
-                {#if summary.tempo_met}
-                  <small class="good">目標達成！ 次の目標 {targetLabel(summary.next_target_bpm, ex.compound)}</small>
-                {:else if summary.passed && summary.target_bpm == null}
-                  <small>このテンポを基準に、次の目標 {targetLabel(summary.next_target_bpm, ex.compound)}</small>
-                {:else if summary.target_bpm != null}
-                  <small>目標 {tempoLabel(summary.target_bpm, ex.compound)}（合否には影響しません）</small>
-                {/if}
-              </dd>
-            </div>
-            <div>
-              <dt>平均ズレ</dt>
-              <dd>
-                {fmt(summary.mean_abs_err_pct, 1)}%
-                <small>≈{fmt((summary.mean_abs_err_pct / 100) * summary.ms_per_quarter)}ms ・ 最大 {fmt(summary.max_abs_err_pct)}%</small>
-              </dd>
-            </div>
-            <div>
-              <dt>抜け / 余分</dt>
-              <dd class:bad={summary.missed + summary.extra > 0}>{summary.missed} / {summary.extra}</dd>
-            </div>
-            <div>
-              <dt>テンポ変化</dt>
-              <dd>{drift}</dd>
-            </div>
-            <div>
-              <dt>昇格まで</dt>
-              <dd class="promo">
-                <span class:ok={summary.promotion.passes >= summary.promotion.needed}>
-                  正確に合格 {summary.promotion.passes}/{summary.promotion.needed}
-                </span>
-                <span class:ok={summary.promotion.tempo_met}>
-                  目標テンポ {summary.promotion.tempo_met ? '達成' : 'まだ'}
-                </span>
-                <small>直近{summary.promotion.window}回で判定</small>
-              </dd>
-            </div>
-            <div>
-              <dt>読み始め</dt>
-              <dd>{fmt(summary.start_ms / 1000, 1)}秒 <small>表示から1小節目の頭まで</small></dd>
-            </div>
-          </dl>
+          <table class="stats">
+            <tbody>
+              <tr>
+                <th>テンポ</th>
+                <td class="num">{tempoLabel(summary.bpm, ex.compound)}</td>
+                <td class="sub">
+                  {#if summary.tempo_met}
+                    <span class="good">目標達成</span>　次は {targetLabel(summary.next_target_bpm, ex.compound)}
+                  {:else if summary.passed && summary.target_bpm == null}
+                    これを基準に、次の目標 {targetLabel(summary.next_target_bpm, ex.compound)}
+                  {:else if summary.target_bpm != null}
+                    目標 {tempoLabel(summary.target_bpm, ex.compound)}（合否には無関係）
+                  {/if}
+                </td>
+              </tr>
+              <tr>
+                <th>平均のズレ</th>
+                <td class="num">{fmt(summary.mean_abs_err_pct, 1)}%</td>
+                <td class="sub">
+                  約{fmt((summary.mean_abs_err_pct / 100) * summary.ms_per_quarter)}ms・最大 {fmt(summary.max_abs_err_pct)}%
+                </td>
+              </tr>
+              <tr>
+                <th>抜け／余分</th>
+                <td class="num" class:bad={summary.missed + summary.extra > 0}>{summary.missed} / {summary.extra}</td>
+                <td class="sub"></td>
+              </tr>
+              <tr>
+                <th>テンポの揺れ</th>
+                <td>{drift}</td>
+                <td class="sub"></td>
+              </tr>
+              <tr>
+                <th>読み始め</th>
+                <td class="num">{fmt(Math.max(0, summary.start_ms) / 1000, 1)}秒</td>
+                <td class="sub">表示から1小節目の頭まで</td>
+              </tr>
+              <tr>
+                <th>次の課まで</th>
+                <td colspan="2" class="promo">
+                  <span class:done={summary.promotion.passes >= summary.promotion.needed}>
+                    合格 <span class="num">{summary.promotion.passes}/{summary.promotion.needed}</span>
+                  </span>
+                  <span class:done={summary.promotion.tempo_met}>
+                    目標テンポ {summary.promotion.tempo_met ? '達成' : '未達'}
+                  </span>
+                  <span class="sub">直近{summary.promotion.window}回</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <p class="legend">
-            <span class="g">●</span> ±5%以内 ・ <span class="w">◀12</span> 12%早い ・ <span class="w">12▶</span> 12%遅い
-            （♩1拍に対する%）・ <span class="b">✕</span> 抜け ・ <span class="b">+</span> 余分なタップ
+            <span class="g">●</span> ±5%以内　<span class="w">◀12</span> 12%早い　<span class="w">12▶</span> 12%遅い（四分音符1拍に対して）　<span
+              class="b">×</span
+            > 抜け　<span class="b">+</span> 余分
           </p>
         {/if}
 
@@ -324,10 +335,11 @@
         </div>
       </section>
     {/if}
+
     {#if phase === 'result'}
-      <span class="stamp next" style:opacity={Math.max(0, swipe.dx / SWIPE_THRESHOLD)}>次の問題 →</span>
+      <span class="stamp next" style:opacity={Math.max(0, swipe.dx / SWIPE_THRESHOLD)}>次へ</span>
     {/if}
-    <span class="stamp retry" style:opacity={Math.max(0, -swipe.dx / SWIPE_THRESHOLD)}>← もう一度</span>
+    <span class="stamp retry" style:opacity={Math.max(0, -swipe.dx / SWIPE_THRESHOLD)}>もう一度</span>
   </div>
 </div>
 
@@ -336,99 +348,133 @@
     min-height: 100dvh;
     display: grid;
     grid-template-rows: auto 1fr;
-    max-width: 1200px;
+    max-width: 1100px;
     margin: 0 auto;
-    padding: 12px 16px 16px;
-    gap: 12px;
+    padding: 12px 20px 20px;
+    gap: 14px;
   }
 
   header {
     display: flex;
     align-items: center;
-    gap: 12px;
     flex-wrap: wrap;
+    gap: 10px 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--rule-strong);
   }
 
   .back {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    border-radius: 999px;
     min-height: 44px;
-    padding: 0 18px;
-    font-weight: 600;
+    padding: 0 16px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    background: transparent;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     cursor: pointer;
     touch-action: manipulation;
   }
 
   .back:hover {
-    border-color: var(--muted);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
   }
 
   .title {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: 10px;
   }
 
-  .lv {
+  .title .no {
+    font-size: 1.4rem;
+    color: var(--shu);
+  }
+
+  .title .name {
+    font-family: var(--serif);
     font-weight: 700;
-    color: var(--accent);
-  }
-
-  .name {
-    font-weight: 600;
-    font-size: 1.1rem;
+    font-size: 1.25rem;
   }
 
   .meta {
-    margin-left: auto;
+    margin: 0 0 0 auto;
     display: flex;
-    gap: 16px;
-    align-items: center;
+    gap: 18px;
+    font-size: 0.85rem;
+  }
+
+  .meta div {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+
+  .meta dt {
     color: var(--muted);
-    font-size: 0.9rem;
   }
 
-  .meta b {
-    color: var(--text);
+  .meta dd {
+    margin: 0;
   }
 
-  .dots {
+  .tally {
     display: inline-flex;
-    gap: 4px;
+    gap: 3px;
   }
 
-  .dots i {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    border: 1.5px solid var(--line);
+  .tally i {
+    font-style: normal;
+    width: 1ch;
+    text-align: center;
+    color: var(--muted);
   }
 
-  .dots i.pass {
-    background: var(--good);
-    border-color: var(--good);
+  .tally i.pass {
+    color: var(--ink);
   }
 
-  .dots i.fail {
-    border-color: var(--bad);
+  .tally i.fail {
+    color: var(--shu);
   }
 
-  /* 演奏中は楽譜とTAPボタン、結果画面では楽譜と成績をまとめた1枚のカード */
+  /* 演奏中: 楽譜と TAP、結果: 楽譜と成績をまとめた1枚の紙 */
   .stage {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-height: 0;
   }
 
-  .stage.card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 12px;
-    box-shadow: var(--shadow);
+  .stage.result {
+    background: var(--paper);
+    color: #1b1a17;
+    border: 1px solid #1b1a17;
+    padding: 4px 0 16px;
+    --ink: #1b1a17;
+    --ink-2: #4a463e;
+    --muted: #7d776b;
+    --rule: #d2c9b6;
+    --rule-strong: #1b1a17;
+    --page: #faf7f0;
+    --shu: #c4391d;
+    --good: #3f7a4a;
+    --warn: #b07a1a;
+    --bad: #c4391d;
+  }
+
+  .stage.armed {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .stage.result.armed {
+    cursor: grab;
+  }
+
+  .stage.flying {
+    transition: transform 220ms ease-out;
   }
 
   .score {
@@ -437,191 +483,169 @@
     overflow: hidden;
   }
 
-  .stage.armed {
-    cursor: grab;
-    touch-action: pan-y;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .stage.flying {
-    transition: transform 220ms ease-out;
-  }
-
-  .stamp {
-    position: absolute;
-    top: 12%;
-    z-index: 1;
-    padding: 0.2em 0.7em;
-    border: 3px solid;
-    border-radius: 10px;
-    font-weight: 800;
-    font-size: 1.3rem;
-    background: var(--paper);
-    pointer-events: none;
-  }
-
-  .stamp.next {
-    left: 8%;
-    color: var(--good);
-    transform: rotate(-12deg);
-  }
-
-  .stamp.retry {
-    right: 8%;
-    color: var(--warn);
-    transform: rotate(12deg);
-  }
-
-  .swipe-hint {
-    display: none;
-    margin: 0;
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
-
-  .play,
-  .result {
+  .play {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
 
-  .hint {
+  .status {
     margin: 0;
-    color: var(--warn);
-    min-height: 1.5em;
+    min-height: 1.6em;
+    color: var(--ink-2);
   }
 
-  .hint.started {
-    color: var(--muted);
+  .status em {
+    font-style: normal;
+    font-weight: 700;
+    border-bottom: 2px solid var(--shu);
   }
+
+  .status .num {
+    font-size: 1.1rem;
+  }
+
 
   .pad {
-    width: min(100%, 520px);
-    height: 120px;
-    border-radius: 18px;
-    border: 2px solid var(--line);
-    background: var(--surface);
-    font-weight: 700;
-    letter-spacing: 0.3em;
-    color: var(--muted);
+    width: min(100%, 560px);
+    height: 128px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    background: transparent;
     cursor: pointer;
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
   }
 
+  .pad span {
+    font-family: var(--serif);
+    font-weight: 700;
+    letter-spacing: 0.6em;
+    padding-left: 0.6em;
+    color: var(--muted);
+  }
+
   .pad.hit {
-    animation: hit 160ms ease-out;
+    animation: hit 140ms ease-out;
   }
 
   @keyframes hit {
     from {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
+      background: var(--ink);
     }
   }
 
   .keys {
     margin: 0;
+    font-size: 0.8rem;
     color: var(--muted);
-    font-size: 0.85rem;
-    text-align: center;
+  }
+
+  /* 結果 */
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 20px;
   }
 
   .verdict {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
+    gap: 18px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
   }
 
-  .badge {
-    padding: 0.2em 0.9em;
-    border-radius: 999px;
-    font-weight: 700;
-    background: var(--bad);
-    color: #fff;
+  .verdict .seal {
+    font-size: 1.5rem;
+    flex: none;
   }
 
-  .badge.ok {
-    background: var(--good);
+  .verdict .seal.retry {
+    font-size: 1.2rem;
   }
 
-  .reasons {
-    color: var(--bad);
+  .notes p {
+    margin: 0;
+  }
+
+  .reason {
+    color: var(--shu);
   }
 
   .promoted {
-    color: var(--warn);
+    font-family: var(--serif);
     font-weight: 700;
   }
 
+  .ok {
+    color: var(--ink-2);
+  }
+
   .stats {
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 8px;
     width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
   }
 
-  .stats div {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 8px 12px;
+  .stats th,
+  .stats td {
+    padding: 6px 8px 6px 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: baseline;
   }
 
-  dt {
-    color: var(--muted);
-    font-size: 0.8rem;
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 600;
-    font-size: 1.05rem;
-  }
-
-  dd small {
-    display: block;
+  .stats th {
+    width: 7.5em;
     font-weight: 400;
-    font-size: 0.78rem;
     color: var(--muted);
+    white-space: nowrap;
   }
 
-  dd.bad {
+  .stats td.num {
+    width: 7.5em;
+    font-size: 1.05rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .stats .sub {
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .stats .bad {
     color: var(--bad);
   }
 
-  dd small.good {
+  .good {
     color: var(--good);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .promo span {
-    display: block;
-    font-size: 0.92rem;
+    margin-right: 14px;
     color: var(--muted);
   }
 
-  .promo span.ok {
-    color: var(--good);
+  .promo span.done {
+    color: var(--ink);
+    font-weight: 700;
   }
 
-  .promo span.ok::after {
-    content: ' ✓';
+  .promo span.done::before {
+    content: '✓ ';
+    color: var(--good);
   }
 
   .legend {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: var(--muted);
-    text-align: center;
   }
 
   .legend .g {
@@ -638,45 +662,104 @@
 
   .actions {
     display: flex;
+    gap: 10px;
     flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
+  }
+
+  .stamp {
+    position: absolute;
+    top: 10%;
+    z-index: 1;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.5rem;
+    letter-spacing: 0.12em;
+    padding: 0.05em 0.5em;
+    border: 3px solid;
+    background: #faf7f0;
+    pointer-events: none;
+  }
+
+  .stamp.next {
+    left: 6%;
+    color: #1b1a17;
+    transform: rotate(-8deg);
+  }
+
+  .stamp.retry {
+    right: 6%;
+    color: #c4391d;
+    transform: rotate(8deg);
+  }
+
+  .swipe-hint {
+    display: none;
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
   }
 
   @media (max-width: 640px) {
+    .practice {
+      padding: 10px 14px 14px;
+    }
+
     .meta {
       margin-left: 0;
       width: 100%;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .keys {
-      display: none;
-    }
-
-    .stats {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .swipe-hint {
-      display: block;
-    }
-
+    .keys,
     .actions {
       display: none;
     }
 
-    .stats div {
-      padding: 6px 10px;
+    .swipe-hint {
+      display: block;
+      text-align: center;
     }
 
-    dd {
-      font-size: 0.95rem;
+    .sheet {
+      padding: 0 14px;
+    }
+
+    .stats .sub {
+      display: block;
+    }
+
+    .stats tr {
+      display: grid;
+      grid-template-columns: 6.5em 1fr;
+    }
+
+    .stats tr td.sub {
+      grid-column: 2;
+      border-bottom: 1px solid var(--rule);
+      padding-top: 0;
+    }
+
+    .stats tr:has(td.sub:empty) td.sub {
+      display: none;
+    }
+
+    .stats th,
+    .stats td {
+      border-bottom: none;
+    }
+
+    .stats tr {
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .stats tr td.sub {
+      border-bottom: none;
     }
   }
 
   /* 広い画面では1画面に収める */
-  @media (min-width: 641px) and (min-height: 600px) {
+  @media (min-width: 641px) and (min-height: 640px) {
     .practice {
       height: 100dvh;
     }

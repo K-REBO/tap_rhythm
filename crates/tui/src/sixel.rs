@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 /// 譜面で使う色（core::render::svg と合わせる）。アンチエイリアスは白との混色で表す
-const BASES: [(u8, u8, u8); 5] = [(0x11, 0x11, 0x11), (0x1a, 0x9a, 0x3a), (0xe0, 0x8a, 0x00), (0xd4, 0x20, 0x20), (0x99, 0x99, 0x99)];
+const BASES: [(u8, u8, u8); 5] = [(0x1b, 0x1a, 0x17), (0x3f, 0x7a, 0x4a), (0xb0, 0x7a, 0x1a), (0xc4, 0x39, 0x1d), (0x99, 0x99, 0x99)];
 const BLENDS: [f32; 4] = [1.0, 0.7, 0.45, 0.2];
 
 fn palette() -> Vec<(u8, u8, u8)> {
@@ -11,7 +11,11 @@ fn palette() -> Vec<(u8, u8, u8)> {
     for &(r, g, b) in &BASES {
         for &t in &BLENDS {
             let mix = |c: u8| (c as f32 * t + 255.0 * (1.0 - t)).round() as u8;
-            p.push((mix(r), mix(g), mix(b)));
+            let c = (mix(r), mix(g), mix(b));
+            // 混色が別の色と一致することがあるので重複は入れない
+            if !p.contains(&c) {
+                p.push(c);
+            }
         }
     }
     p

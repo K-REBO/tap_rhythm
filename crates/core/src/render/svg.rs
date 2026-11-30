@@ -28,14 +28,14 @@ const LABEL_Y0: f64 = 3.0;
 const LABEL_DY: f64 = 1.7;
 const MARGIN: f64 = 1.5;
 
-const INK: &str = "#111";
+const INK: &str = "#1b1a17";
 const PAPER: &str = "#fff";
 
 fn color(c: Class) -> &'static str {
     match c {
-        Class::Good => "#1a9a3a",
-        Class::Warn => "#e08a00",
-        Class::Bad => "#d42020",
+        Class::Good => "#3f7a4a",
+        Class::Warn => "#b07a1a",
+        Class::Bad => "#c4391d",
         Class::Dim => "#999",
         _ => INK,
     }
