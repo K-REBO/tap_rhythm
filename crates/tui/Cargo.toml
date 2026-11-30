@@ -1,0 +1,18 @@
+[package]
+name = "rhythm-tui"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "tap-rhythm"
+path = "src/main.rs"
+
+[dependencies]
+rhythm-core = { path = "../core" }
+ratatui = "0.30"
+directories = "6"
+serde_json = "1"
+anyhow = "1"
+resvg = "0.50"
+ansi-to-tui = "9"
+libc = "0.2"
