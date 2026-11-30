@@ -1,56 +1,93 @@
 # tap rhythm
 
-楽譜のリズムを読んで、キーを叩いて答える練習ソフト。core は Rust（UI 非依存）、UI はターミナル版と web 版（Svelte + wasm）。
+楽譜のリズムを**読んで、叩いて答える**練習ソフトです。表示されたリズム譜をキーや画面のタップで叩くと、どの音がどれだけズレたかを返します。四分音符から始めて、十六分音符、付点・タイ、複合拍子、3連符、変拍子、5連・6連まで段階的に進みます。
 
-## web 版
+- **core**: Rust（UI 非依存、wasm でも動く）
+- **UI**: ターミナル版（ratatui、sixel 対応）と web 版（Svelte + wasm）
 
-```sh
-cd web
-npm install
-npm run wasm     # crates/wasm を wasm-pack でビルド（web/src/lib/pkg に出力）
-npm run dev      # 開発サーバー
-npm run build    # wasm のビルド + dist/ に静的ファイル出力（相対パスなのでどこに置いても動く）
-```
+## 音を出さずに正確さを測る
 
-- Space / F / J または画面の TAP パッドで叩く（キーの押しっぱなしは無視）
-- 打鍵時刻はイベントのタイムスタンプ（`event.timeStamp`）で記録
-- 成績はブラウザの localStorage に保存
+音が出せない環境でも使えるよう、メトロノームには合わせません。代わりに、叩いた時刻 `t` を譜面上の位置 `p`（四分音符単位）に直線 `t ≈ a + b·p` で当てはめます。
+
+| 推定値 | 意味 |
+| --- | --- |
+| `b` | あなた自身のテンポ（BPM） |
+| 残差 ÷ `b` | 各音のズレ（四分音符1拍に対する %）。テンポに関係なく比べられる |
+| 二次の当てはめ | 後半で走ったか、もたったか |
+| `a` | 譜面を表示してから1小節目の頭までの時間（読み始めの速さ） |
+
+叩き忘れや余分なタップは動的計画法で対応付け、回帰は Huber 重みで外れ値に強くしています。
+
+## 合否と進み方
+
+- 毎回の合否は**正確さだけ**で決まります（抜け・余分なし、平均ズレが許容範囲内）。ゆっくりで構いません
+- 目標テンポは自分の実績から決まります。そのレベルで最初に合格したテンポの +5% が目標になり、達成するとそのテンポの +5% に上がります
+- 直近5回中4回合格し、そのうち1回でも目標テンポで合格すると次のレベルが開きます
+
+## レベル
+
+| | 内容 | 拍子 |
+| --- | --- | --- |
+| 1 | 四分・二分・全音符 | 4/4 |
+| 2 | 八分音符・八分休符 | 4/4 |
+| 3 | 付点四分、拍をまたぐ音、タイ | 4/4 |
+| 4 | 十六分音符 | 4/4, 2/4 |
+| 5 | 八分＋十六分、付点八分、シンコペーション | 4/4, 2/4 |
+| 6 | 拍子の切り替え | 2/4, 3/4, 4/4 |
+| 7 | 複合拍子（付点四分が1拍） | 6/8, 9/8, 12/8 |
+| 8 | 3連符 | 2/4, 3/4, 4/4 |
+| 9 | 変拍子（2+3, 2+2+3, 3+2+2 など） | 5/4, 5/8, 7/8 ほか |
+| 10 | 5連・6連・32分、複合拍子内の2連・4連 | 混合 |
 
 ## ターミナル版
 
 ```sh
-cargo run --release -p rhythm-tui            # メニューから開始
-cargo run --release -p rhythm-tui -- --level 7 --view image
+cargo run --release -p rhythm-tui
+cargo run --release -p rhythm-tui -- --level 7 --view image   # レベルと表示を指定
 ```
 
-- Space / F / J で叩く。Enter で終了（しばらく叩かないと自動で終了）
-- Tab で表示切替: 記譜（Unicode）/ グリッド（1 e & a）/ 画像（SVG 五線譜）
-- 画像は起動時の DA1 問い合わせで sixel 対応を判定し、対応していれば sixel で高精細表示、
-  非対応なら timg の文字ブロックで表示。`TAP_RHYTHM_IMAGE=sixel|quarter|half|none` で強制できる
-- 成績は `~/.local/share/tap_rhythm/progress.json`
+| キー | 動作 |
+| --- | --- |
+| Space / F / J | 叩く |
+| Enter | 終了（しばらく叩かなければ自動で採点） |
+| Backspace | やり直し |
+| Tab | 表示の切り替え: 記譜（Unicode）/ グリッド（1 e & a）/ 画像 |
+| Esc | メニュー |
 
-## 音なしでの評価方法
+- 画像表示は、起動時に端末へ問い合わせて sixel が使えれば sixel で、使えなければ [timg](https://timg.sh/) の文字ブロックで描きます。`TAP_RHYTHM_IMAGE=sixel|quarter|half|none` で指定でき、`TAP_RHYTHM_IMAGE_SCALE` で大きさを変えられます
+- 成績は `~/.local/share/tap_rhythm/progress.json` に保存されます
 
-メトロノームと同期できないため、タップ時刻 `t` を譜面上の位置 `p`（四分音符単位）に
-直線 `t ≈ a + b·p` で当てはめる（Huber 重みのロバスト回帰 + 抜け・余分を許す DP 対応付け）。
+## web 版
 
-- `b` → あなたのテンポ（BPM）
-- 残差 / `b` → 各音のズレ（四分音符1拍に対する %）
-- 二次の当てはめ → 後半で走った/もたったか
-- `a` → 譜面を表示してから1小節目の頭までの時間（読み始めの速さ）
+[wasm-pack](https://rustwasm.github.io/wasm-pack/) と Node.js が必要です。
 
-## 合否と昇格
+```sh
+cd web
+npm install
+npm run dev      # 開発サーバー（wasm を先に `npm run wasm` でビルド）
+npm run build    # wasm のビルド + dist/ に静的ファイルを出力（相対パスなので置き場所を選ばない）
+```
 
-- 毎回の合否は**正確さだけ**（抜け・余分なし、平均ズレが許容内）。ゆっくりでも合格
-- 目標テンポは自分の実績から: そのレベルで最初に合格したテンポの +5%。達成するとそのテンポの +5% へ
-- 昇格: 直近5回中4回合格し、そのうち1回以上目標テンポで合格していること
-
-web 版はスマホではカードを左に払うとやり直し（演奏中も可）、結果画面では右に払うと次の問題。
+- Space / F / J、または画面の「TAP」で叩きます。キーの押しっぱなしは無視します
+- カードを左に払うとやり直し、結果画面で右に払うと次の問題に進みます
+- 成績はブラウザの localStorage に保存されます
 
 ## 構成
 
-- `crates/core` … モデル（有理数）、レベル定義、譜面生成、評価、成績、テキスト/SVG 描画
-- `crates/tui` … ratatui のターミナル UI。sixel は自前エンコード（timg 不要）、文字ブロック表示は `timg` を使う
-- `crates/wasm` … core を wasm-bindgen で公開（`Trainer` / `Exercise`）
-- `web/` … Vite + Svelte 5 の web UI。楽譜は core の SVG をそのまま使う
-- `assets/Bravura.otf` … SMuFL フォント（SIL OFL 1.1, `assets/OFL.txt`）
+```
+crates/core   モデル（有理数）、レベル、譜面生成、評価、成績、テキスト/SVG 描画
+crates/tui    ターミナル UI（ratatui、sixel エンコーダ）
+crates/wasm   core を wasm-bindgen で公開
+web/          Svelte 5 + Vite の web UI
+assets/       Bravura フォント
+```
+
+譜面は `4/4: 4 8 8 r4 4 | 2~ 4 4` のような短い記法でも書けます（`crates/core/src/model.rs`）。
+
+```sh
+cargo test    # 評価・生成・描画などのテスト
+```
+
+## フォント
+
+楽譜の描画には Steinberg の [Bravura](https://github.com/steinbergmedia/bravura)（SMuFL）を使っています。ライセンスは SIL Open Font License 1.1 です（`assets/OFL.txt`）。
